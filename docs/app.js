@@ -483,18 +483,82 @@
     });
   });
 
-  // 붙여넣기: 마지막으로 클릭한 캡쳐 영역에 추가
+  /* ---- 엑셀/표 데이터 가져오기 ---- */
+  function applyTableRows(side, res, sourceLabel) {
+    if (res.error) {
+      setOcrStatus(side, "⚠ " + res.error);
+      toast("⚠ " + res.error);
+      return;
+    }
+    if (!res.rows.length) {
+      setOcrStatus(side, "⚠ 가져올 매체/금액 행이 없습니다.");
+      return;
+    }
+    res.rows.forEach(function (r) {
+      var row = newRow();
+      row.media = r.media;
+      row.amount = r.amount != null ? comma(r.amount) : String(r.amountRaw || "");
+      cur[side].rows.push(row);
+    });
+    cur[side].rows = cur[side].rows.filter(function (r) {
+      return r.ocr || (r.media || "").trim() || String(r.amount || "").trim() || (r.note || "").trim();
+    });
+    renderRows(side);
+    onDataChanged(side);
+    setOcrStatus(side, "✅ " + sourceLabel + "에서 " + res.rows.length + "행 가져옴" +
+      (res.skippedTotals ? " · 합계 행 " + res.skippedTotals + "개는 이중집계 방지를 위해 제외" : "") +
+      (res.mode === "guess" ? " · 열 구성을 자동 추정했으니 값을 확인하세요" : ""));
+  }
+  function importSpreadsheet(side, file) {
+    setOcrStatus(side, "📊 엑셀 파일 읽는 중…");
+    window.SC_TABLE.gridFromFile(file).then(function (grid) {
+      applyTableRows(side, window.SC_TABLE.parseGrid(grid), "엑셀 파일");
+    }, function (err) {
+      setOcrStatus(side, "⚠ 엑셀 파일을 읽지 못했습니다: " + err);
+    });
+  }
+  function routeFiles(side, files) {
+    var sheets = [], images = [];
+    Array.prototype.forEach.call(files, function (f) {
+      if (!f) return;
+      if (window.SC_TABLE.isSpreadsheetFile(f)) sheets.push(f);
+      else if (f.type && f.type.indexOf("image/") === 0) images.push(f);
+    });
+    if (!sheets.length && !images.length) { toast("엑셀(.xlsx/.csv) 또는 이미지 파일을 넣어주세요."); return; }
+    sheets.forEach(function (f) { importSpreadsheet(side, f); });
+    if (images.length) addImageFiles(side, images);
+  }
+
+  // 붙여넣기: 엑셀 표 복사(권장) 또는 캡쳐 이미지 → 마지막으로 클릭한 영역에 추가
   document.addEventListener("paste", function (e) {
     if (!cur || document.getElementById("view-case").style.display === "none") return;
-    var items = (e.clipboardData || {}).items || [];
+    var cd = e.clipboardData || {};
+    var items = cd.items || [];
     var files = [];
     for (var i = 0; i < items.length; i++) {
       if (items[i].kind === "file" && items[i].type.indexOf("image/") === 0) files.push(items[i].getAsFile());
     }
-    if (!files.length) return;
+    var html = cd.getData ? cd.getData("text/html") : "";
+    var text = cd.getData ? cd.getData("text/plain") : "";
+    var grid = null;
+    if (!files.length) {
+      grid = (html && window.SC_TABLE.gridFromHtml(html)) || window.SC_TABLE.gridFromText(text);
+    }
+    // 셀 2개 이상(행 또는 열)일 때만 표로 취급 — 한 셀/일반 텍스트는 입력칸에 그대로 붙게 둠
+    var isTable = false;
+    if (grid) {
+      var nRows = 0, nCols = 0;
+      grid.forEach(function (r) {
+        var nc = r.filter(function (c) { return String(c).trim() !== ""; }).length;
+        if (nc) { nRows++; if (nc > nCols) nCols = nc; }
+      });
+      isTable = nRows >= 2 || nCols >= 2;
+    }
+    if (!files.length && !isTable) return;
     e.preventDefault();
-    if (!activeSide) { toast("먼저 붙여넣을 캡쳐 영역(장부 또는 광고주 요청)을 클릭하세요."); return; }
-    addImageFiles(activeSide, files);
+    if (!activeSide) { toast("먼저 붙여넣을 영역(장부 또는 광고주 요청)을 클릭하세요."); return; }
+    if (files.length) addImageFiles(activeSide, files);
+    else applyTableRows(activeSide, window.SC_TABLE.parseGrid(grid), "붙여넣은 표");
   });
 
   document.querySelectorAll(".capture-zone").forEach(function (zone) {
@@ -508,7 +572,8 @@
     zone.addEventListener("drop", function (e) {
       e.preventDefault();
       zone.classList.remove("dragover");
-      addImageFiles(side, e.dataTransfer.files);
+      activeSide = side;
+      routeFiles(side, e.dataTransfer.files);
     });
   });
   document.querySelectorAll(".btn-file").forEach(function (btn) {
@@ -519,7 +584,7 @@
   });
   document.querySelectorAll(".file-input").forEach(function (inp) {
     inp.addEventListener("change", function () {
-      addImageFiles(inp.dataset.side, inp.files);
+      routeFiles(inp.dataset.side, inp.files);
       inp.value = "";
     });
   });

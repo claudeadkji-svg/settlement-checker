@@ -63,11 +63,11 @@
           <span class="panel-desc">장부에 등록된 내용</span>
         </div>
         <div class="capture-area">
-          <div class="step-label">① 캡쳐 첨부 <span>매체사·금액이 자동 인식되어 아래 표에 채워집니다</span></div>
+          <div class="step-label">① 데이터 넣기 <span>엑셀 복사→붙여넣기 또는 엑셀 파일이 가장 정확 · 캡쳐 이미지는 OCR 보조</span></div>
           <div class="capture-zone" tabindex="0" data-side="ledger">
-            <span>화면 캡쳐를 여기에 붙여넣기 <b>(클릭 후 Ctrl+V)</b> 또는 이미지 드래그</span>
+            <span>클릭 후 <b>Ctrl+V</b> — 엑셀 표 복사·캡쳐 모두 가능 · 엑셀/CSV/이미지 파일 드래그 가능</span>
             <button class="btn ghost sm btn-file" data-side="ledger">파일 선택</button>
-            <input type="file" class="file-input" data-side="ledger" accept="image/*" multiple style="display:none">
+            <input type="file" class="file-input" data-side="ledger" accept="image/*,.xlsx,.xls,.csv" multiple style="display:none">
           </div>
           <div class="thumbs" data-side="ledger"></div>
           <div class="ocr-status" data-side="ledger"></div>
@@ -93,11 +93,11 @@
           <span class="panel-desc">쪼개진 건도 건별로 그대로 입력 — 매체별로 자동 합산됩니다</span>
         </div>
         <div class="capture-area">
-          <div class="step-label">① 캡쳐 첨부 <span>매체사·금액이 자동 인식되어 아래 표에 채워집니다</span></div>
+          <div class="step-label">① 데이터 넣기 <span>엑셀 복사→붙여넣기 또는 엑셀 파일이 가장 정확 · 캡쳐 이미지는 OCR 보조</span></div>
           <div class="capture-zone" tabindex="0" data-side="request">
-            <span>화면 캡쳐를 여기에 붙여넣기 <b>(클릭 후 Ctrl+V)</b> 또는 이미지 드래그</span>
+            <span>클릭 후 <b>Ctrl+V</b> — 엑셀 표 복사·캡쳐 모두 가능 · 엑셀/CSV/이미지 파일 드래그 가능</span>
             <button class="btn ghost sm btn-file" data-side="request">파일 선택</button>
-            <input type="file" class="file-input" data-side="request" accept="image/*" multiple style="display:none">
+            <input type="file" class="file-input" data-side="request" accept="image/*,.xlsx,.xls,.csv" multiple style="display:none">
           </div>
           <div class="thumbs" data-side="request"></div>
           <div class="ocr-status" data-side="request"></div>
@@ -145,8 +145,10 @@
 
 <script src="config.js?v=1"></script>
 <script src="lib/tesseract.min.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
 <script src="logic.js?v=1"></script>
 <script src="ocr.js?v=2"></script>
-<script src="app.js?v=3"></script>
+<script src="table-import.js?v=1"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
