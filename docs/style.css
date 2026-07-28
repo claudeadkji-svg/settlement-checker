@@ -92,6 +92,13 @@ main { max-width: 1280px; margin: 0 auto; padding: 20px; }
 .rows-table input.invalid { border-color: var(--red); background: var(--red-bg); }
 .amount-kr { display: block; font-size: 11px; color: var(--muted); text-align: right; padding: 1px 9px 3px 0; min-height: 14px; font-weight: 400; }
 .amount-kr.err { color: var(--red); font-weight: 600; }
+.rows-table tr.ocr-row td { background: #fffbe6; }
+.rows-table input.low-conf { border-color: #f59e0b; background: #fff7e6; }
+.ocr-status { font-size: 12.5px; color: var(--blue); margin-top: 8px; min-height: 16px; }
+.ocr-status:empty { margin-top: 0; min-height: 0; }
+.foot-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn-ocr-confirm { color: var(--amber); background: var(--amber-bg); border-color: #f0ddb4; font-weight: 600; }
+.thumb .t-ocr { position: absolute; bottom: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; border: none; background: rgba(0,0,0,.55); font-size: 11px; line-height: 22px; padding: 0; }
 .row-del { border: none; background: none; color: #b6c1cf; font-size: 15px; padding: 6px 4px; }
 .row-del:hover { color: var(--red); }
 .panel-foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; }

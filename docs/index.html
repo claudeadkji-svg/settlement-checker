@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>정산 대사 체크</title>
 <link rel="icon" href="data:image/svg+xml,&lt;svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'&gt;&lt;text y='.9em' font-size='90'&gt;🧾&lt;/text&gt;&lt;/svg&gt;">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
@@ -63,21 +63,25 @@
           <span class="panel-desc">장부에 등록된 내용</span>
         </div>
         <div class="capture-area">
-          <div class="step-label">① 캡쳐 첨부 <span>증빙 보관용 — 숫자를 자동으로 읽지는 않습니다</span></div>
+          <div class="step-label">① 캡쳐 첨부 <span>매체사·금액이 자동 인식되어 아래 표에 채워집니다</span></div>
           <div class="capture-zone" tabindex="0" data-side="ledger">
             <span>화면 캡쳐를 여기에 붙여넣기 <b>(클릭 후 Ctrl+V)</b> 또는 이미지 드래그</span>
             <button class="btn ghost sm btn-file" data-side="ledger">파일 선택</button>
             <input type="file" class="file-input" data-side="ledger" accept="image/*" multiple style="display:none">
           </div>
           <div class="thumbs" data-side="ledger"></div>
+          <div class="ocr-status" data-side="ledger"></div>
         </div>
-        <div class="step-label pad">② 캡쳐를 보면서 매체사·금액 입력 <span>입력하는 즉시 아래 대사 결과가 자동 계산됩니다</span></div>
+        <div class="step-label pad">② 인식 결과 검토 <span>노란 행은 자동 인식값 — 캡쳐와 대조 후 틀린 값은 바로 수정하세요</span></div>
         <table class="rows-table">
           <thead><tr><th class="col-media">매체사</th><th class="col-amount">금액 (원)</th><th class="col-note">메모</th><th class="col-del"></th></tr></thead>
           <tbody data-side="ledger"></tbody>
         </table>
         <div class="panel-foot">
-          <button class="btn ghost sm btn-add-row" data-side="ledger">+ 행 추가</button>
+          <div class="foot-btns">
+            <button class="btn ghost sm btn-add-row" data-side="ledger">+ 행 추가</button>
+            <button class="btn sm btn-ocr-confirm" data-side="ledger" style="display:none"></button>
+          </div>
           <div class="subtotal">소계 <b class="subtotal-val" data-side="ledger">0원</b><span class="subtotal-kr" data-side="ledger"></span></div>
         </div>
       </section>
@@ -89,21 +93,25 @@
           <span class="panel-desc">쪼개진 건도 건별로 그대로 입력 — 매체별로 자동 합산됩니다</span>
         </div>
         <div class="capture-area">
-          <div class="step-label">① 캡쳐 첨부 <span>증빙 보관용 — 숫자를 자동으로 읽지는 않습니다</span></div>
+          <div class="step-label">① 캡쳐 첨부 <span>매체사·금액이 자동 인식되어 아래 표에 채워집니다</span></div>
           <div class="capture-zone" tabindex="0" data-side="request">
             <span>화면 캡쳐를 여기에 붙여넣기 <b>(클릭 후 Ctrl+V)</b> 또는 이미지 드래그</span>
             <button class="btn ghost sm btn-file" data-side="request">파일 선택</button>
             <input type="file" class="file-input" data-side="request" accept="image/*" multiple style="display:none">
           </div>
           <div class="thumbs" data-side="request"></div>
+          <div class="ocr-status" data-side="request"></div>
         </div>
-        <div class="step-label pad">② 캡쳐를 보면서 매체사·금액 입력 <span>입력하는 즉시 아래 대사 결과가 자동 계산됩니다</span></div>
+        <div class="step-label pad">② 인식 결과 검토 <span>노란 행은 자동 인식값 — 캡쳐와 대조 후 틀린 값은 바로 수정하세요</span></div>
         <table class="rows-table">
           <thead><tr><th class="col-media">매체사</th><th class="col-amount">금액 (원)</th><th class="col-note">메모</th><th class="col-del"></th></tr></thead>
           <tbody data-side="request"></tbody>
         </table>
         <div class="panel-foot">
-          <button class="btn ghost sm btn-add-row" data-side="request">+ 행 추가</button>
+          <div class="foot-btns">
+            <button class="btn ghost sm btn-add-row" data-side="request">+ 행 추가</button>
+            <button class="btn sm btn-ocr-confirm" data-side="request" style="display:none"></button>
+          </div>
           <div class="subtotal">소계 <b class="subtotal-val" data-side="request">0원</b><span class="subtotal-kr" data-side="request"></span></div>
         </div>
       </section>
@@ -136,7 +144,9 @@
 </div>
 
 <script src="config.js?v=1"></script>
+<script src="lib/tesseract.min.js"></script>
 <script src="logic.js?v=1"></script>
-<script src="app.js?v=2"></script>
+<script src="ocr.js?v=1"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

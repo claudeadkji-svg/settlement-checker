@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>ocr e2e</title></head><body>
+<pre id="out">RUNNING</pre>
+<canvas id="cv" width="900" height="360" style="border:1px solid #ccc"></canvas>
+<script src="lib/tesseract.min.js"></script>
+<script src="ocr.js"></script>
+<script>
+// 사내 시스템 화면 느낌의 정산표를 캔버스로 생성
+var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+ctx.fillStyle = "#000";
+ctx.font = "bold 26px 'Malgun Gothic'";
+ctx.fillText("매체사", 60, 60);
+ctx.fillText("광고주", 330, 60);
+ctx.fillText("금액", 700, 60);
+ctx.strokeStyle = "#888"; ctx.beginPath(); ctx.moveTo(40, 80); ctx.lineTo(860, 80); ctx.stroke();
+ctx.font = "26px 'Malgun Gothic'";
+function row(y, media, adv, amt) {
+  ctx.fillText(media, 60, y);
+  ctx.fillText(adv, 330, y);
+  var w = ctx.measureText(amt).width;
+  ctx.fillText(amt, 760 - w, y);
+}
+row(130, "유튜브", "넥슨", "5,000,000");
+row(180, "유튜브", "넥슨", "5,000,000");
+row(230, "네이버", "넥슨", "3,000,000");
+row(280, "카카오", "넥슨", "1,500,000");
+ctx.font = "bold 26px 'Malgun Gothic'";
+row(330, "합계", "", "14,500,000");
+
+var expected = [["유튜브", 5000000], ["유튜브", 5000000], ["네이버", 3000000], ["카카오", 1500000]];
+
+window.SC_OCR.recognize(cv.toDataURL("image/png")).then(function (res) {
+  var lines = [], fails = 0;
+  (res.lines || []).slice(0, 3).forEach(function (l, i) {
+    lines.push("RAWLINE" + i + " " + l.words.map(function (w) { return "[" + w.text + " " + Math.round(w.x0) + "-" + Math.round(w.x1) + "]"; }).join(""));
+  });
+  lines.push("MODE " + res.mode + " SKIPPEDTOTALS " + res.skippedTotals);
+  res.rows.forEach(function (r, i) {
+    lines.push("ROW" + i + " media=[" + r.media + "] amount=" + r.amount + " conf=" + Math.round(r.conf));
+  });
+  if (res.rows.length !== expected.length) { fails++; lines.push("FAIL rowcount expected " + expected.length + " got " + res.rows.length); }
+  expected.forEach(function (e, i) {
+    var r = res.rows[i];
+    if (!r) return;
+    if (r.amount !== e[1]) { fails++; lines.push("FAIL amount row" + i + " expected " + e[1] + " got " + r.amount); }
+    if (r.media.replace(/\s/g, "") !== e[0]) { fails++; lines.push("WARN media row" + i + " expected " + e[0] + " got [" + r.media + "]"); }
+  });
+  if (res.skippedTotals !== 1) { fails++; lines.push("FAIL skippedTotals expected 1 got " + res.skippedTotals); }
+  lines.push(fails === 0 ? "E2E_ALL_PASS" : "E2E_FAILS " + fails);
+  document.getElementById("out").textContent = lines.join("\n");
+  document.title = "E2E_DONE";
+  fetch("/E2E_RESULT/" + encodeURIComponent(lines.join(" | ")).slice(0, 1500)).catch(function () {});
+}, function (err) {
+  document.getElementById("out").textContent = "E2E_ERROR " + err;
+  document.title = "E2E_DONE";
+  fetch("/E2E_RESULT/" + encodeURIComponent("ERROR " + err)).catch(function () {});
+});
+</script></body></html>

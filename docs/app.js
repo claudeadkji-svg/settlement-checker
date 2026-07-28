@@ -169,9 +169,11 @@
   function renderRows(side) {
     var tbody = document.querySelector('.rows-table tbody[data-side="' + side + '"]');
     tbody.innerHTML = "";
+    if (!cur[side].rows.length) cur[side].rows.push(newRow());
     cur[side].rows.forEach(function (row) {
       tbody.appendChild(buildRowEl(side, row));
     });
+    updateOcrConfirmBtn(side);
   }
 
   function buildRowEl(side, row) {
@@ -186,9 +188,18 @@
     amtEl.value = row.amount || "";
     noteEl.value = row.note || "";
     refreshAmountRead(amtEl, tr.querySelector(".amount-kr"));
+    if (row.ocr) {
+      tr.classList.add("ocr-row");
+      tr.title = "자동 인식된 행입니다 — 캡쳐와 대조하세요" + (row.conf != null ? " (인식 신뢰도 " + row.conf + "%)" : "");
+      if (row.conf != null && row.conf < 80) {
+        mediaEl.classList.add("low-conf");
+        amtEl.classList.add("low-conf");
+      }
+    }
 
     mediaEl.addEventListener("input", function () {
       row.media = mediaEl.value;
+      clearOcrFlag(side, row, tr);
       onDataChanged(side);
     });
     noteEl.addEventListener("input", function () {
@@ -212,6 +223,7 @@
         }
       }
       row.amount = amtEl.value;
+      clearOcrFlag(side, row, tr);
       refreshAmountRead(amtEl, tr.querySelector(".amount-kr"));
       onDataChanged(side);
     });
@@ -287,6 +299,8 @@
     cmp.similar.forEach(function (pair) {
       warns.push('매체사명이 비슷합니다: "' + pair[0] + '" vs "' + pair[1] + '" — 같은 매체라면 표기를 통일하세요 (다른 매체로 집계됩니다)');
     });
+    var ocrPend = ocrRowCount("ledger") + ocrRowCount("request");
+    if (ocrPend) warns.push("자동 인식된 값 " + ocrPend + "행(노란 행)이 아직 검토되지 않았습니다 — 캡쳐와 대조 후 틀린 값은 수정하고, 이상 없으면 「인식값 확인 완료」를 누르세요");
     warnBox.innerHTML = warns.map(function (w) { return "<div>⚠ " + escapeHtml(w) + "</div>"; }).join("");
 
     // 배너
@@ -344,9 +358,14 @@
     cur[side].images.forEach(function (img) {
       var d = document.createElement("div");
       d.className = "thumb";
-      d.innerHTML = '<img alt="캡쳐"><button class="t-del" title="삭제">✕</button>';
+      d.innerHTML = '<img alt="캡쳐"><button class="t-del" title="삭제">✕</button><button class="t-ocr" title="이 캡쳐 다시 인식">🔍</button>';
       d.querySelector("img").src = img.dataURL;
       d.querySelector("img").addEventListener("click", function () { openLightbox(img.dataURL); });
+      d.querySelector(".t-ocr").addEventListener("click", function (e) {
+        e.stopPropagation();
+        enqueueOcr(side, img);
+        toast("다시 인식을 시작합니다 — 기존 행은 유지되니 중복 행은 삭제하세요");
+      });
       d.querySelector(".t-del").addEventListener("click", function (e) {
         e.stopPropagation();
         if (!confirm("이 캡쳐를 삭제할까요?")) return;
@@ -365,19 +384,104 @@
     imgFiles.forEach(function (f) {
       var fr = new FileReader();
       fr.onload = function () {
-        cur[side].images.push({ id: newId(), dataURL: fr.result, addedAt: new Date().toISOString() });
+        var img = { id: newId(), dataURL: fr.result, addedAt: new Date().toISOString() };
+        cur[side].images.push(img);
+        enqueueOcr(side, img);
         done++;
         if (done === imgFiles.length) {
           renderThumbs(side);
           scheduleSave();
-          var msg = "캡쳐 " + done + "장 추가됨 (" + (side === "ledger" ? "장부" : "광고주 요청") + ")";
-          if (summarize(cur[side]).entered === 0) msg += " — 이제 캡쳐를 보면서 아래 표에 매체사·금액을 입력하세요.";
-          toast(msg);
+          toast("캡쳐 " + done + "장 추가됨 (" + (side === "ledger" ? "장부" : "광고주 요청") + ") — 자동 인식을 시작합니다");
         }
       };
       fr.readAsDataURL(f);
     });
   }
+
+  /* ---- OCR 자동 인식 ---- */
+  var ocrQueue = [], ocrBusy = false;
+  function setOcrStatus(side, text) {
+    document.querySelector('.ocr-status[data-side="' + side + '"]').textContent = text || "";
+  }
+  function enqueueOcr(side, img) {
+    ocrQueue.push({ side: side, img: img, caseId: cur.id });
+    setOcrStatus(side, "🔍 인식 대기 중…");
+    processOcr();
+  }
+  function processOcr() {
+    if (ocrBusy || !ocrQueue.length) return;
+    ocrBusy = true;
+    var job = ocrQueue.shift();
+    setOcrStatus(job.side, "🔍 인식 엔진 로딩 중… (첫 실행은 시간이 걸립니다)");
+    window.SC_OCR.recognize(job.img.dataURL, function (m) {
+      if (!cur || cur.id !== job.caseId) return;
+      if (m.status === "recognizing text") setOcrStatus(job.side, "🔍 캡쳐 인식 중… " + Math.round((m.progress || 0) * 100) + "%");
+    }).then(function (res) {
+      ocrBusy = false;
+      if (cur && cur.id === job.caseId) applyOcrRows(job.side, res);
+      processOcr();
+    }, function (err) {
+      ocrBusy = false;
+      if (cur && cur.id === job.caseId) setOcrStatus(job.side, "⚠ 자동 인식 실패 — 캡쳐를 보면서 직접 입력하세요");
+      console.error("OCR 실패:", err);
+      processOcr();
+    });
+  }
+  function applyOcrRows(side, res) {
+    var added = 0;
+    res.rows.forEach(function (r) {
+      var row = newRow();
+      row.media = r.media;
+      row.amount = r.amount != null ? comma(r.amount) : String(r.amountRaw || "");
+      row.ocr = true;
+      row.conf = Math.round(r.conf);
+      cur[side].rows.push(row);
+      added++;
+    });
+    if (added) {
+      // 내용 없는 기본 빈 행 정리
+      cur[side].rows = cur[side].rows.filter(function (r) {
+        return r.ocr || (r.media || "").trim() || String(r.amount || "").trim() || (r.note || "").trim();
+      });
+    }
+    renderRows(side);
+    onDataChanged(side);
+    if (!added) {
+      setOcrStatus(side, "인식된 매체/금액이 없습니다 — 캡쳐가 선명한지 확인하거나 직접 입력하세요");
+    } else {
+      setOcrStatus(side, "✅ " + added + "행 자동 인식됨" +
+        (res.skippedTotals ? " · 합계 행 " + res.skippedTotals + "개는 이중집계 방지를 위해 제외" : "") +
+        " — 노란 행을 캡쳐와 대조하세요");
+    }
+  }
+  function clearOcrFlag(side, row, tr) {
+    if (!row.ocr) return;
+    row.ocr = false;
+    if (tr) {
+      tr.classList.remove("ocr-row");
+      tr.querySelectorAll("input").forEach(function (i) { i.classList.remove("low-conf"); });
+    }
+    updateOcrConfirmBtn(side);
+  }
+  function ocrRowCount(side) {
+    return cur[side].rows.filter(function (r) { return r.ocr; }).length;
+  }
+  function updateOcrConfirmBtn(side) {
+    var btn = document.querySelector('.btn-ocr-confirm[data-side="' + side + '"]');
+    var n = ocrRowCount(side);
+    btn.style.display = n ? "" : "none";
+    btn.textContent = "👁 인식값 " + n + "행 확인 완료";
+  }
+  document.querySelectorAll(".btn-ocr-confirm").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var side = btn.dataset.side;
+      cur[side].rows.forEach(function (r) { r.ocr = false; });
+      renderRows(side);
+      renderResult();
+      scheduleSave();
+      toast("인식값 확인 완료 처리했습니다 (" + (side === "ledger" ? "장부" : "광고주 요청") + ")");
+    });
+  });
 
   // 붙여넣기: 마지막으로 클릭한 캡쳐 영역에 추가
   document.addEventListener("paste", function (e) {
