@@ -67,6 +67,9 @@ main { max-width: 1280px; margin: 0 auto; padding: 20px; }
 .panel-desc { color: var(--muted); font-size: 12px; }
 
 .capture-area { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.step-label { font-size: 12.5px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.step-label span { font-weight: 400; color: var(--muted); margin-left: 4px; }
+.step-label.pad { padding: 10px 16px 0; margin-bottom: 2px; }
 .capture-zone { border: 2px dashed #c6cfdb; border-radius: 8px; padding: 12px; text-align: center; color: var(--muted); font-size: 12.5px; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; outline: none; }
 .capture-zone.active { border-color: var(--blue); background: var(--blue-bg); color: var(--blue); }
 .capture-zone.dragover { border-color: var(--green); background: var(--green-bg); }

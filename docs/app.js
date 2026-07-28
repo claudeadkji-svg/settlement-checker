@@ -292,7 +292,7 @@
     // 배너
     if (cmp.L.entered === 0 && cmp.R.entered === 0) {
       banner.className = "empty";
-      banner.textContent = "장부와 광고주 요청 내역을 입력하면 매체별로 자동 대사됩니다.";
+      banner.textContent = "캡쳐는 증빙용으로만 보관됩니다. 캡쳐를 보면서 위 표에 매체사·금액을 입력하면 매체별로 자동 대사됩니다.";
     } else {
       var badRows = cmp.rows.filter(function (r) { return r.st !== "ok"; });
       var totalDiff = cmp.L.total - cmp.R.total;
@@ -370,7 +370,9 @@
         if (done === imgFiles.length) {
           renderThumbs(side);
           scheduleSave();
-          toast("캡쳐 " + done + "장 추가됨 (" + (side === "ledger" ? "장부" : "광고주 요청") + ")");
+          var msg = "캡쳐 " + done + "장 추가됨 (" + (side === "ledger" ? "장부" : "광고주 요청") + ")";
+          if (summarize(cur[side]).entered === 0) msg += " — 이제 캡쳐를 보면서 아래 표에 매체사·금액을 입력하세요.";
+          toast(msg);
         }
       };
       fr.readAsDataURL(f);
