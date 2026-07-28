@@ -3,8 +3,9 @@
 (function (g) {
   "use strict";
 
-  var MEDIA_HDR = /매체/;
-  var AMOUNT_HDR = /금액|청구|정산액|정산금|광고비|비용|집행액/;
+  var MEDIA_HDR = /매체|media/i;
+  // 금액 열 후보 — 앞선 패턴이 우선 (Gross가 있으면 Net·금액 등 다른 열보다 Gross를 사용)
+  var AMOUNT_HDRS = [/gross/i, /금액|청구|정산액|정산금|광고비|비용|집행액/];
   var TOTAL_ROW = /합계|총계|소계|총액|총\s*금액/;
   var DATE_LIKE = /^\d{4}[-./]\d{1,2}[-./]\d{1,2}\.?$|^20\d{6}$|^20\d{2}$/;
 
@@ -19,6 +20,20 @@
   }
   function hasLetter(t) { return /[가-힣a-zA-Z]/.test(t); }
   function center(w) { return (w.x0 + w.x1) / 2; }
+  // OCR이 글자 단위로 쪼갠 단어들을 간격 기준으로 합침 (간격이 글자 높이의 절반 이하면 붙여씀)
+  function joinWords(ws) {
+    var sorted = ws.slice().sort(function (a, b) { return a.x0 - b.x0; });
+    var out = "", prev = null;
+    sorted.forEach(function (w) {
+      if (prev) {
+        var h = Math.max(prev.y1 - prev.y0, w.y1 - w.y0, 1);
+        if (w.x0 - prev.x1 > h * 0.5) out += " ";
+      }
+      out += w.text;
+      prev = w;
+    });
+    return out.trim();
+  }
   function minConf(ws) {
     return ws.reduce(function (m, w) { return Math.min(m, w.conf == null ? 100 : w.conf); }, 100);
   }
@@ -48,10 +63,13 @@
       var words = lines[i].words.filter(function (w) { return String(w.text || "").trim() !== ""; });
       if (!words.length) continue;
       var mA = findAnchor(words, MEDIA_HDR);
-      var aA = findAnchor(words, AMOUNT_HDR);
-      if (mA && aA && (aA.wStart > mA.wEnd || aA.wEnd < mA.wStart)) {
-        headerIdx = i; mediaW = mA; amountW = aA; break;
+      if (!mA) continue;
+      var aA = null;
+      for (var h = 0; h < AMOUNT_HDRS.length && !aA; h++) {
+        var cand = findAnchor(words, AMOUNT_HDRS[h]);
+        if (cand && (cand.wStart > mA.wEnd || cand.wEnd < mA.wStart)) aA = cand;
       }
+      if (aA) { headerIdx = i; mediaW = mA; amountW = aA; break; }
     }
     var mode = headerIdx >= 0 ? "header" : "auto";
     var rows = [], skippedTotals = 0;
@@ -86,10 +104,18 @@
       else { if (inBand(w, amountW)) amountParts.push(w); }
     });
     if (!mediaParts.length || !amountParts.length) return null;
-    var media = mediaParts.map(function (w) { return w.text; }).join(" ").trim();
+    var media = joinWords(mediaParts);
     if (!hasLetter(media)) return null;
     var amountRaw = amountParts.map(function (w) { return w.text; }).join("").replace(/\s/g, "");
     var amount = tokenAmount(amountRaw);
+    if (amount == null && amountParts.length > 1) {
+      // 옆 열 숫자가 섞여 붙은 경우: 금액 헤더 중심에 가장 가까운 단어 하나로 재시도
+      var best = amountParts.reduce(function (a, b) {
+        return Math.abs(center(b) - center(amountW)) < Math.abs(center(a) - center(amountW)) ? b : a;
+      });
+      var t = tokenAmount(best.text);
+      if (t != null) { amount = t; amountRaw = best.text; }
+    }
     return { media: media, amount: amount, amountRaw: amountRaw, conf: minConf(mediaParts.concat(amountParts)) };
   }
 
@@ -106,7 +132,7 @@
       return w !== amtWord && hasLetter(w.text) && !DATE_LIKE.test(w.text) && !/^\d+%$/.test(w.text);
     });
     if (!mediaParts.length) return null;
-    var media = mediaParts.map(function (w) { return w.text; }).join(" ").trim();
+    var media = joinWords(mediaParts);
     return { media: media, amount: tokenAmount(amtWord.text), amountRaw: amtWord.text, conf: minConf(mediaParts.concat([amtWord])) };
   }
 
@@ -134,7 +160,7 @@
     return new Promise(function (res, rej) {
       var img = new Image();
       img.onload = function () {
-        var scale = img.width < 1500 ? 2 : 1;
+        var scale = img.width < 1200 ? 3 : (img.width < 2000 ? 2 : 1);
         if (scale === 1) { res(dataURL); return; }
         var cv = document.createElement("canvas");
         cv.width = img.width * scale; cv.height = img.height * scale;
