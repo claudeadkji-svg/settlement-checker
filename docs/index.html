@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>정산 대사 체크</title>
+<link rel="icon" href="data:image/svg+xml,&lt;svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'&gt;&lt;text y='.9em' font-size='90'&gt;🧾&lt;/text&gt;&lt;/svg&gt;">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+<!-- 비밀번호 게이트 -->
+<div id="gate">
+  <div class="gate-box">
+    <div class="gate-title">🧾 정산 대사 체크</div>
+    <div class="gate-sub">비밀번호를 입력하세요</div>
+    <input type="password" id="pw" autocomplete="off" placeholder="비밀번호">
+    <button id="pw-btn">접속</button>
+    <div id="pw-err"></div>
+  </div>
+</div>
+
+<div id="app" style="display:none">
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1 id="site-title">정산 대사 체크</h1>
+        <p id="site-sub" class="sub"></p>
+      </div>
+      <div class="header-actions">
+        <span class="local-badge" title="모든 데이터는 이 브라우저 안에만 저장되며 외부로 전송되지 않습니다">🔒 브라우저 내 저장</span>
+        <button class="btn ghost sm" id="btn-export">백업 내보내기</button>
+        <button class="btn ghost sm" id="btn-import">가져오기</button>
+        <input type="file" id="import-file" accept=".json" style="display:none">
+      </div>
+    </div>
+  </header>
+
+  <!-- 검증 건 목록 -->
+  <main id="view-list" style="display:none">
+    <div class="list-head">
+      <h2>검증 건 목록</h2>
+      <button class="btn primary" id="btn-new-case">+ 새 검증 건</button>
+    </div>
+    <div id="case-list"></div>
+    <p class="hint">💡 검증 건 하나 = 광고주 1건의 정산 대사입니다. 예: <b>「A광고주 6월 정산」</b></p>
+  </main>
+
+  <!-- 검증 건 상세 -->
+  <main id="view-case" style="display:none">
+    <div class="case-topbar">
+      <button class="btn ghost sm" id="btn-back">← 목록</button>
+      <input type="text" id="case-title" placeholder="검증 건 이름 (예: A광고주 6월 정산)" maxlength="80">
+      <span id="save-indicator"></span>
+    </div>
+
+    <div class="panels">
+      <!-- 장부 패널 -->
+      <section class="panel" id="panel-ledger" data-side="ledger">
+        <div class="panel-head ledger">
+          <h3>📒 우리 장부</h3>
+          <span class="panel-desc">장부에 등록된 내용</span>
+        </div>
+        <div class="capture-area">
+          <div class="capture-zone" tabindex="0" data-side="ledger">
+            <span>화면 캡쳐를 여기에 붙여넣기 <b>(클릭 후 Ctrl+V)</b> 또는 이미지 드래그</span>
+            <button class="btn ghost sm btn-file" data-side="ledger">파일 선택</button>
+            <input type="file" class="file-input" data-side="ledger" accept="image/*" multiple style="display:none">
+          </div>
+          <div class="thumbs" data-side="ledger"></div>
+        </div>
+        <table class="rows-table">
+          <thead><tr><th class="col-media">매체사</th><th class="col-amount">금액 (원)</th><th class="col-note">메모</th><th class="col-del"></th></tr></thead>
+          <tbody data-side="ledger"></tbody>
+        </table>
+        <div class="panel-foot">
+          <button class="btn ghost sm btn-add-row" data-side="ledger">+ 행 추가</button>
+          <div class="subtotal">소계 <b class="subtotal-val" data-side="ledger">0원</b><span class="subtotal-kr" data-side="ledger"></span></div>
+        </div>
+      </section>
+
+      <!-- 광고주 요청 패널 -->
+      <section class="panel" id="panel-request" data-side="request">
+        <div class="panel-head request">
+          <h3>📩 광고주 요청</h3>
+          <span class="panel-desc">쪼개진 건도 건별로 그대로 입력 — 매체별로 자동 합산됩니다</span>
+        </div>
+        <div class="capture-area">
+          <div class="capture-zone" tabindex="0" data-side="request">
+            <span>화면 캡쳐를 여기에 붙여넣기 <b>(클릭 후 Ctrl+V)</b> 또는 이미지 드래그</span>
+            <button class="btn ghost sm btn-file" data-side="request">파일 선택</button>
+            <input type="file" class="file-input" data-side="request" accept="image/*" multiple style="display:none">
+          </div>
+          <div class="thumbs" data-side="request"></div>
+        </div>
+        <table class="rows-table">
+          <thead><tr><th class="col-media">매체사</th><th class="col-amount">금액 (원)</th><th class="col-note">메모</th><th class="col-del"></th></tr></thead>
+          <tbody data-side="request"></tbody>
+        </table>
+        <div class="panel-foot">
+          <button class="btn ghost sm btn-add-row" data-side="request">+ 행 추가</button>
+          <div class="subtotal">소계 <b class="subtotal-val" data-side="request">0원</b><span class="subtotal-kr" data-side="request"></span></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 대사 결과 -->
+    <section class="result">
+      <h3>⚖️ 대사 결과 <span class="result-desc">(매체사별 합산 비교 — 장부 합계 vs 요청 합계)</span></h3>
+      <div id="result-banner"></div>
+      <div id="result-warnings"></div>
+      <div class="result-table-wrap">
+        <table class="result-table">
+          <thead><tr>
+            <th>매체사</th><th>장부 합계</th><th>요청 합계</th><th>차액 (장부−요청)</th><th>상태</th>
+          </tr></thead>
+          <tbody id="result-body"></tbody>
+          <tfoot id="result-foot"></tfoot>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- 이미지 확대 -->
+  <div id="lightbox" style="display:none">
+    <button id="lightbox-close">✕ 닫기 (Esc)</button>
+    <img id="lightbox-img" alt="캡쳐 확대">
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script src="config.js?v=1"></script>
+<script src="logic.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
